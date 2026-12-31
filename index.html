@@ -474,6 +474,16 @@
             color: var(--text-secondary);
         }
 
+        .badge-status.read {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        .badge-status.planned {
+            background: #fef9c3;
+            color: #a16207;
+        }
+
         .book-synopsis {
             font-size: 0.875rem;
             color: var(--text-secondary);
@@ -546,7 +556,10 @@
             max-width: 600px;
             width: 100%;
             max-height: 90vh;
-            overflow-y: auto;
+            /* Header and footer stay put; only the body scrolls */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
             animation: slideIn 0.3s ease;
         }
 
@@ -574,10 +587,43 @@
 
         .modal-body {
             padding: 24px;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         .form-group {
             margin-bottom: 20px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 560px) {
+            .form-row {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+        }
+
+        .cover-row {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        .cover-row .cover-fields {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .cover-hint {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 6px;
         }
 
         .form-label {
@@ -611,22 +657,61 @@
             border-color: #ef4444;
         }
 
+        .suggest-wrap {
+            position: relative;
+        }
+
+        .suggest-list {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 220px;
+            overflow-y: auto;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            z-index: 10;
+            margin: 0;
+            padding: 4px 0;
+            list-style: none;
+        }
+
+        .suggest-list li {
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 0.938rem;
+        }
+
+        .suggest-list li:hover,
+        .suggest-list li.active {
+            background: var(--background);
+            color: var(--primary-color);
+        }
+
         .error-message {
             color: #ef4444;
             font-size: 0.75rem;
             margin-top: 4px;
         }
 
+        /* About 2 lines; drag the corner to see more of a long synopsis */
         textarea.form-input {
             resize: vertical;
-            min-height: 100px;
+            min-height: 64px;
+        }
+
+        .form-label.with-count {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
         }
 
         .char-count {
-            text-align: right;
             font-size: 0.75rem;
+            font-weight: 400;
             color: var(--text-muted);
-            margin-top: 4px;
         }
 
         .lookup-section {
@@ -725,9 +810,10 @@
         }
 
         .cover-paste-zone {
-            margin-top: 10px;
-            width: 100%;
-            min-height: 120px;
+            flex: 0 0 80px;
+            width: 80px;
+            height: 120px;
+            overflow: hidden;
             border: 2px dashed var(--border-color);
             border-radius: var(--radius);
             display: flex;
@@ -748,9 +834,9 @@
 
         .cover-paste-zone .paste-hint {
             color: var(--text-secondary);
-            font-size: 0.8rem;
+            font-size: 0.7rem;
             text-align: center;
-            padding: 10px;
+            padding: 6px;
         }
 
         .cover-paste-zone.has-preview .paste-hint {
@@ -771,6 +857,8 @@
 
         .cover-paste-zone .cover-preview {
             margin-top: 0;
+            width: 100%;
+            height: 100%;
         }
 
         .cover-preview img {
@@ -1349,16 +1437,42 @@
             </div>
             <div class="modal-body">
                 <form id="book-form" onsubmit="handleSubmit(event)">
-                    <div class="form-group">
-                        <label class="form-label">Title <span class="required">*</span></label>
-                        <input type="text" id="input-title" class="form-input" required>
-                        <div class="error-message hidden" id="error-title">Title is required</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Title <span class="required">*</span></label>
+                            <input type="text" id="input-title" class="form-input" required>
+                            <div class="error-message hidden" id="error-title">Title is required</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Author <span class="required">*</span></label>
+                            <input type="text" id="input-author" class="form-input" required>
+                            <div class="error-message hidden" id="error-author">Author is required</div>
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Author <span class="required">*</span></label>
-                        <input type="text" id="input-author" class="form-input" required>
-                        <div class="error-message hidden" id="error-author">Author is required</div>
+                    <!-- Sits right under Title/Author: it needs those two and fills the fields below -->
+                    <div class="lookup-section">
+                        <button type="button" class="btn lookup-btn" onclick="lookupBookInfo()" id="lookup-btn">
+                            🔍 Auto-fill Book Info
+                        </button>
+                        <div class="lookup-status" id="lookup-status"></div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Genre <span class="required">*</span></label>
+                            <div class="suggest-wrap">
+                                <input type="text" id="input-genre" class="form-input" required placeholder="e.g., Fiction, Mystery" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="genre-suggestions">
+                                <ul id="genre-suggestions" class="suggest-list hidden" role="listbox"></ul>
+                            </div>
+                            <div class="error-message hidden" id="error-genre">Genre is required</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Date Read <span class="required">*</span></label>
+                            <input type="month" id="input-date" class="form-input" required>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -1380,36 +1494,6 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Date Read <span class="required">*</span></label>
-                        <input type="month" id="input-date" class="form-input" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Genre <span class="required">*</span></label>
-                        <input type="text" id="input-genre" class="form-input" required placeholder="e.g., Fiction, Mystery, Sci-Fi" list="genre-suggestions" autocomplete="off">
-                        <datalist id="genre-suggestions"></datalist>
-                        <div class="error-message hidden" id="error-genre">Genre is required</div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Cover Image (optional)</label>
-                        <input type="text" id="input-cover" class="form-input" placeholder="https://... or paste image below" oninput="previewCover()">
-                        <div class="cover-paste-zone" id="cover-paste-zone" tabindex="0">
-                            <span class="paste-hint">Paste an image here (Ctrl+V)</span>
-                            <div class="cover-preview hidden" id="cover-preview">
-                                <img id="preview-img" src="" alt="Cover preview">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="lookup-section">
-                        <button type="button" class="btn lookup-btn" onclick="lookupBookInfo()" id="lookup-btn">
-                            🔍 Auto-fill Book Info
-                        </button>
-                        <div class="lookup-status" id="lookup-status"></div>
-                    </div>
-
-                    <div class="form-group">
                         <label class="form-label">Status <span class="required">*</span></label>
                         <div class="radio-group">
                             <div class="radio-option">
@@ -1424,15 +1508,33 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Synopsis (optional)</label>
-                        <textarea id="input-synopsis" class="form-input" maxlength="1000" oninput="updateCharCount()"></textarea>
-                        <div class="char-count"><span id="char-count">0</span>/1000</div>
+                        <label class="form-label">Cover Image (optional)</label>
+                        <div class="cover-row">
+                            <div class="cover-paste-zone" id="cover-paste-zone" tabindex="0" title="Click here, then Ctrl+V to paste an image">
+                                <span class="paste-hint">Paste image (Ctrl+V)</span>
+                                <div class="cover-preview hidden" id="cover-preview">
+                                    <img id="preview-img" src="" alt="Cover preview">
+                                </div>
+                            </div>
+                            <div class="cover-fields">
+                                <input type="text" id="input-cover" class="form-input" placeholder="https://... or paste an image" oninput="previewCover()">
+                                <div class="cover-hint">Paste an image URL, or paste an image straight into this field or the box.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label with-count" for="input-synopsis">
+                            <span>Synopsis (optional)</span>
+                            <span class="char-count"><span id="char-count">0</span>/1000</span>
+                        </label>
+                        <textarea id="input-synopsis" class="form-input" rows="2" maxlength="1000" oninput="updateCharCount()"></textarea>
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-                <button type="submit" form="book-form" class="btn btn-primary">Save Book</button>
+                <button type="submit" form="book-form" class="btn btn-primary" title="Ctrl+Enter">Save Book</button>
             </div>
         </div>
     </div>
@@ -1507,7 +1609,7 @@
                 <span class="close" onclick="closeRecommendationsModal()">&times;</span>
             </div>
             <div class="modal-body">
-                <div class="recommendation-insights" id="recommendation-insights"></div>
+                <div class="recommendation-insights" id="recommendation-insights" style="display:none;"></div>
                 <div id="recommendations-container">
                     <div class="recommendation-loading" id="recommendations-loading">
                         <div class="recommendation-spinner"></div>
@@ -1527,6 +1629,7 @@
         </div>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
     <script>
         // State
         let books = [];
@@ -1621,21 +1724,36 @@
             authorInput.addEventListener('blur', () => formatAuthorInput(authorInput));
             genreInput.addEventListener('blur', () => formatGenreInput(genreInput));
 
+            // Registered before the Enter handler below so picking a highlighted genre wins
+            setupGenreSuggestions();
+
+            // Ctrl+Enter (Cmd+Enter on Mac) saves from any field. Plain Enter is used
+            // for auto-formatting, so it can't submit the form.
+            document.getElementById('book-form').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    // Blur first so the focused field's auto-formatting runs before saving
+                    if (document.activeElement) document.activeElement.blur();
+                    document.getElementById('book-form').requestSubmit();
+                }
+            });
+
             // Also format on Enter key
             [titleInput, authorInput, genreInput].forEach(input => {
                 input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
                         e.preventDefault();
                         input.blur();
                         input.focus();
+                        if (input === genreInput) hideGenreSuggestions();
                     }
                 });
             });
         }
 
         // Initialize
-        function init() {
-            loadBooks();
+        async function init() {
+            await loadBooks();
             updateStats();
             updateGenreFilter();
             renderBooks();
@@ -1647,47 +1765,93 @@
             document.getElementById('input-date').value = currentMonth;
         }
 
-        // LocalStorage Functions
-        function loadBooks() {
+        // Storage — IndexedDB (no 5 MB cap) with one-time migration from localStorage
+        const DB_NAME = 'bookTrackerDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'books';
+
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onupgradeneeded = e => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = e => resolve(e.target.result);
+                req.onerror = e => reject(e.target.error);
+            });
+        }
+
+        async function loadBooks() {
             try {
-                const data = localStorage.getItem(STORAGE_KEY);
-                books = data ? JSON.parse(data) : [];
+                const db = await openDB();
+                const stored = await new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const req = tx.objectStore(STORE_NAME).getAll();
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+
+                if (stored.length > 0) {
+                    books = stored;
+                    return;
+                }
+
+                // IndexedDB empty — check localStorage for one-time migration
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) { books = []; return; }
+
+                let parsed = null;
+                try {
+                    const decompressed = LZString.decompress(raw);
+                    if (decompressed) parsed = JSON.parse(decompressed);
+                } catch (e) {}
+                if (!parsed) parsed = JSON.parse(raw);
+                books = parsed;
+
+                // Migrate to IndexedDB then clear localStorage
+                if (await saveBooks()) {
+                    localStorage.removeItem(STORAGE_KEY);
+                    localStorage.removeItem('bookTracker_lastBackup');
+                }
             } catch (e) {
                 console.error('Failed to load books:', e);
                 books = [];
             }
         }
 
-        function saveBooks() {
+        async function saveBooks() {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
-
-                // Auto-backup to localStorage with timestamp
-                const backupKey = 'bookTracker_lastBackup';
-                const backupData = {
-                    timestamp: Date.now(),
-                    books: books
-                };
-                localStorage.setItem(backupKey, JSON.stringify(backupData));
-
+                const db = await openDB();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    store.clear();
+                    books.forEach(book => store.put(book));
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                    tx.onabort = () => reject(tx.error);
+                });
                 return true;
             } catch (e) {
                 console.error('Failed to save books:', e);
-                alert('Storage limit exceeded. Please delete some books.');
+                alert('Failed to save your changes. Please try again.');
                 return false;
             }
         }
 
         // Book Management
-        function addBook(bookData) {
+        async function addBook(bookData) {
             const book = {
                 id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
                 ...bookData,
                 addedTimestamp: Date.now()
             };
             books.push(book);
-            if (saveBooks()) {
-                clearSearch(); // Clear search to show the new book
+            if (await saveBooks()) {
+                clearSearch();
                 updateStats();
                 updateGenreFilter();
                 renderBooks();
@@ -1695,12 +1859,12 @@
             }
         }
 
-        function updateBook(id, bookData) {
+        async function updateBook(id, bookData) {
             const index = books.findIndex(b => b.id === id);
             if (index !== -1) {
                 books[index] = { ...books[index], ...bookData };
-                if (saveBooks()) {
-                    clearSearch(); // Clear search to show the updated book
+                if (await saveBooks()) {
+                    clearSearch();
                     updateStats();
                     updateGenreFilter();
                     renderBooks();
@@ -1709,9 +1873,9 @@
             }
         }
 
-        function deleteBook(id) {
+        async function deleteBook(id) {
             books = books.filter(b => b.id !== id);
-            if (saveBooks()) {
+            if (await saveBooks()) {
                 updateStats();
                 updateGenreFilter();
                 renderBooks();
@@ -1747,7 +1911,7 @@
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = async function(e) {
                 try {
                     const importedBooks = JSON.parse(e.target.result);
 
@@ -1798,7 +1962,7 @@
                         alert(`Added ${addedCount} new book(s) to your library!`);
                     }
 
-                    saveBooks();
+                    await saveBooks();
                     updateStats();
                     updateGenreFilter();
                     renderBooks();
@@ -1824,7 +1988,7 @@
             editingBookId = null;
             document.getElementById('modal-title').textContent = 'Add Book';
             document.getElementById('book-form').reset();
-            document.getElementById('cover-preview').classList.add('hidden');
+            previewCover();
             document.getElementById('char-count').textContent = '0';
 
             // Set default date to current month
@@ -1837,9 +2001,9 @@
 
             // Scroll modal to top and focus title field
             setTimeout(() => {
-                const modalContent = document.querySelector('#book-modal .modal-content');
-                if (modalContent) {
-                    modalContent.scrollTop = 0;
+                const modalBody = document.querySelector('#book-modal .modal-body');
+                if (modalBody) {
+                    modalBody.scrollTop = 0;
                 }
                 document.getElementById('input-title').focus();
             }, 0);
@@ -1861,21 +2025,16 @@
             document.getElementById('input-synopsis').value = book.synopsis || '';
             updateCharCount();
 
-            if (book.coverUrl) {
-                document.getElementById('preview-img').src = book.coverUrl;
-                document.getElementById('cover-preview').classList.remove('hidden');
-            } else {
-                document.getElementById('cover-preview').classList.add('hidden');
-            }
+            previewCover();
 
             document.getElementById('book-modal').classList.add('active');
             updateGenreSuggestions();
 
             // Scroll modal to top
             setTimeout(() => {
-                const modalContent = document.querySelector('#book-modal .modal-content');
-                if (modalContent) {
-                    modalContent.scrollTop = 0;
+                const modalBody = document.querySelector('#book-modal .modal-body');
+                if (modalBody) {
+                    modalBody.scrollTop = 0;
                 }
             }, 0);
         }
@@ -2418,6 +2577,9 @@
             if (pasteZone) {
                 pasteZone.addEventListener('paste', handleCoverPaste);
             }
+            // The paste box is small now, so also accept a pasted image in the URL field
+            // (handleCoverPaste ignores text, so normal URL pastes still work)
+            document.getElementById('input-cover').addEventListener('paste', handleCoverPaste);
         });
 
         function updateCharCount() {
@@ -2439,11 +2601,14 @@
             const lookupBtn = document.getElementById('lookup-btn');
             lookupBtn.disabled = true;
 
+            // A result only counts if it has at least one useful field
+            const hasData = (r) => r && (r.genre || r.coverUrl || r.synopsis);
+
             try {
                 // Try 1: Open Library (no rate limits, field-based matching)
                 showLookupStatus('loading', '<span class="spinner"></span>Searching Open Library...');
                 const openLibResult = await searchOpenLibrary(title, author);
-                if (openLibResult) {
+                if (hasData(openLibResult)) {
                     populateBookData(openLibResult);
                     showLookupStatus('success', '✓ Book info found (Open Library)');
                     return;
@@ -2451,8 +2616,14 @@
 
                 // Try 2: Google Books (broad search with title validation)
                 showLookupStatus('loading', '<span class="spinner"></span>Searching Google Books...');
-                const googleBroadResult = await searchGoogleBooksBroad(title, author);
-                if (googleBroadResult) {
+                let googleBroadResult = null;
+                try {
+                    googleBroadResult = await searchGoogleBooksBroad(title, author);
+                } catch (e) {
+                    if (e.message !== 'RATE_LIMITED') throw e;
+                    console.warn('Google Books rate limited — skipping to next source');
+                }
+                if (hasData(googleBroadResult)) {
                     populateBookData(googleBroadResult);
                     showLookupStatus('success', '✓ Book info found (Google Books)');
                     return;
@@ -2461,7 +2632,7 @@
                 // Try 3: Internet Archive
                 showLookupStatus('loading', '<span class="spinner"></span>Searching Internet Archive...');
                 const archiveResult = await searchInternetArchive(title, author);
-                if (archiveResult) {
+                if (hasData(archiveResult)) {
                     populateBookData(archiveResult);
                     showLookupStatus('success', '✓ Book info found (Internet Archive)');
                     return;
@@ -2469,22 +2640,24 @@
 
                 // Try 4: Title-only search as last resort
                 showLookupStatus('loading', '<span class="spinner"></span>Final search attempt...');
-                const titleOnlyResult = await searchByTitleOnly(title);
-                if (titleOnlyResult) {
+                let titleOnlyResult = null;
+                try {
+                    titleOnlyResult = await searchByTitleOnly(title);
+                } catch (e) {
+                    if (e.message !== 'RATE_LIMITED') throw e;
+                    console.warn('Google Books rate limited on title-only search — skipping');
+                }
+                if (hasData(titleOnlyResult)) {
                     populateBookData(titleOnlyResult);
                     showLookupStatus('success', '✓ Partial info found - please verify');
                     return;
                 }
 
                 // No results from any API
-                showLookupStatus('error', 'Book not found in 4 databases. Please fill details manually.');
+                showLookupStatus('error', 'Book not found in available databases. Please fill details manually.');
             } catch (error) {
                 console.error('Lookup error:', error);
-                if (error.message === 'RATE_LIMITED') {
-                    showLookupStatus('error', 'Google Books API rate limited. Please try again later or fill details manually.');
-                } else {
-                    showLookupStatus('error', 'Search error occurred. Please try again or fill manually.');
-                }
+                showLookupStatus('error', 'Search error occurred. Please try again or fill manually.');
             } finally {
                 lookupBtn.disabled = false;
             }
@@ -2492,73 +2665,72 @@
 
         // Search Open Library API
         async function searchOpenLibrary(title, author) {
-            try {
-                // Search by title and author
-                const query = `title=${encodeURIComponent(title)}&author=${encodeURIComponent(author)}`;
-                const url = `https://openlibrary.org/search.json?${query}&limit=3`;
+            let docs = [];
 
-                const response = await fetch(url);
-                const data = await response.json();
+            // Each query strategy is tried independently — a network failure on one doesn't skip the rest
+            const strategies = [
+                `title=${encodeURIComponent(title)}&author=${encodeURIComponent(author)}`,
+                `title=${encodeURIComponent(title)}`,
+                `q=${encodeURIComponent(title + ' ' + author)}`
+            ];
 
-                if (data.docs && data.docs.length > 0) {
-                    // Try to find the best match by title similarity
-                    const targetTitle = title.toLowerCase();
-                    let book = data.docs[0];
-                    for (const doc of data.docs) {
-                        if (doc.title && doc.title.toLowerCase() === targetTitle) {
-                            book = doc;
-                            break;
-                        }
-                    }
-
-                    // Get book details including cover
-                    let coverUrl = null;
-                    if (book.cover_i) {
-                        coverUrl = `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg`;
-                    }
-
-                    // Get genre from subjects
-                    let genre = null;
-                    if (book.subject && book.subject.length > 0) {
-                        genre = book.subject[0];
-                    }
-
-                    // Try to get detailed description if available
-                    let synopsis = null;
-                    if (book.first_sentence && book.first_sentence.length > 0) {
-                        synopsis = book.first_sentence[0];
-                    }
-
-                    // If we have a work key, try to get full description and cover from editions
-                    if (book.key) {
-                        try {
-                            const workUrl = `https://openlibrary.org${book.key}.json`;
-                            const workResponse = await fetch(workUrl);
-                            const workData = await workResponse.json();
-
-                            if (workData.description) {
-                                if (typeof workData.description === 'string') {
-                                    synopsis = summarizeSynopsis(workData.description);
-                                } else if (workData.description.value) {
-                                    synopsis = summarizeSynopsis(workData.description.value);
-                                }
-                            }
-
-                            // If no cover yet, try to get one from editions
-                            if (!coverUrl && workData.covers && workData.covers.length > 0) {
-                                coverUrl = `https://covers.openlibrary.org/b/id/${workData.covers[0]}-L.jpg`;
-                            }
-                        } catch (e) {
-                            console.log('Could not fetch work details:', e);
-                        }
-                    }
-
-                    // Return data if we found a matching book - even partial data is useful
-                    return { genre, coverUrl, synopsis };
-                }
-            } catch (error) {
-                console.error('Open Library error:', error);
+            for (const q of strategies) {
+                if (docs.length > 0) break;
+                try {
+                    const res = await fetch(`https://openlibrary.org/search.json?${q}&limit=5`);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    if (data.docs && data.docs.length > 0) docs = data.docs;
+                } catch (e) { /* network issue — try next strategy */ }
             }
+
+            if (docs.length === 0) return null;
+
+            // Prefer exact title match, otherwise take first result
+            const targetTitle = title.toLowerCase();
+            let book = docs[0];
+            for (const doc of docs) {
+                if (doc.title && doc.title.toLowerCase() === targetTitle) { book = doc; break; }
+            }
+
+            // Cover: prefer cover_i, fall back to first ISBN
+            let coverUrl = null;
+            if (book.cover_i) {
+                coverUrl = `https://covers.openlibrary.org/b/id/${book.cover_i}-L.jpg`;
+            } else if (book.isbn && book.isbn.length > 0) {
+                coverUrl = `https://covers.openlibrary.org/b/isbn/${book.isbn[0]}-L.jpg`;
+            }
+
+            // Genre: check subject then subject_facet
+            let genre = null;
+            for (const field of ['subject', 'subject_facet']) {
+                if (book[field] && book[field].length > 0) { genre = book[field][0]; break; }
+            }
+
+            let synopsis = (book.first_sentence && book.first_sentence.length > 0)
+                ? book.first_sentence[0] : null;
+
+            // Enrich with work-level data (description + covers)
+            if (book.key) {
+                try {
+                    const res = await fetch(`https://openlibrary.org${book.key}.json`);
+                    if (res.ok) {
+                        const workData = await res.json();
+                        if (workData.description) {
+                            synopsis = summarizeSynopsis(
+                                typeof workData.description === 'string'
+                                    ? workData.description
+                                    : workData.description.value
+                            );
+                        }
+                        if (!coverUrl && workData.covers && workData.covers.length > 0) {
+                            coverUrl = `https://covers.openlibrary.org/b/id/${workData.covers[0]}-L.jpg`;
+                        }
+                    }
+                } catch (e) { /* work fetch failed — use what we have */ }
+            }
+
+            if (genre || coverUrl || synopsis) return { genre, coverUrl, synopsis };
             return null;
         }
 
@@ -2566,7 +2738,7 @@
         async function searchInternetArchive(title, author) {
             try {
                 const query = `${title} ${author}`;
-                const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}&fl=identifier,title,creator,subject,description&rows=1&page=1&output=json&mediatype=texts`;
+                const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}&fl=identifier,title,creator,subject,description&rows=3&page=1&output=json&mediatype=texts`;
 
                 const response = await fetch(url);
                 const data = await response.json();
@@ -2602,35 +2774,38 @@
 
         // Search Google Books with broader criteria
         async function searchGoogleBooksBroad(title, author) {
-            try {
-                // Try a more flexible search - just combine title and author
-                const query = encodeURIComponent(`${title} ${author}`);
-                const url = `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=3`;
+            const extractResult = (item) => {
+                const book = item.volumeInfo;
+                return {
+                    genre: book.categories ? book.categories[0] : null,
+                    coverUrl: book.imageLinks ? (book.imageLinks.thumbnail || book.imageLinks.smallThumbnail) : null,
+                    synopsis: book.description ? summarizeSynopsis(book.description) : null
+                };
+            };
 
+            const googleFetch = async (query) => {
+                const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5`;
                 const response = await fetch(url);
-                if (response.status === 429) {
-                    console.warn('Google Books API rate limited (broad)');
-                    throw new Error('RATE_LIMITED');
-                }
+                if (response.status === 429) throw new Error('RATE_LIMITED');
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const data = await response.json();
+                return response.json();
+            };
 
-                if (data.items && data.items.length > 0) {
-                    // Try to find the best match
-                    for (const item of data.items) {
-                        const book = item.volumeInfo;
-                        const bookTitle = book.title ? book.title.toLowerCase() : '';
-                        const bookAuthor = book.authors ? book.authors.join(' ').toLowerCase() : '';
+            try {
+                // Pass 1: structured intitle/inauthor operators — highest precision
+                const data1 = await googleFetch(`intitle:${title} inauthor:${author}`);
+                if (data1.items && data1.items.length > 0) return extractResult(data1.items[0]);
 
-                        // Check if it's a reasonable match
-                        if (bookTitle.includes(title.toLowerCase().substring(0, 10))) {
-                            return {
-                                genre: book.categories ? book.categories[0] : null,
-                                coverUrl: book.imageLinks ? (book.imageLinks.thumbnail || book.imageLinks.smallThumbnail) : null,
-                                synopsis: book.description ? summarizeSynopsis(book.description) : null
-                            };
-                        }
+                // Pass 2: free-text fallback — match any significant word from the title
+                const data2 = await googleFetch(`${title} ${author}`);
+                if (data2.items && data2.items.length > 0) {
+                    const titleWords = title.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+                    for (const item of data2.items) {
+                        const bookTitle = (item.volumeInfo.title || '').toLowerCase();
+                        if (titleWords.some(word => bookTitle.includes(word))) return extractResult(item);
                     }
+                    // No word match — still return first result rather than dropping it entirely
+                    return extractResult(data2.items[0]);
                 }
             } catch (error) {
                 if (error.message === 'RATE_LIMITED') throw error;
@@ -2642,10 +2817,7 @@
         // Search by title only as last resort
         async function searchByTitleOnly(title) {
             try {
-                // Try Google Books with just the title
-                const query = `intitle:${encodeURIComponent(title)}`;
-                const url = `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=1`;
-
+                const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${title}`)}&maxResults=3`;
                 const response = await fetch(url);
                 if (response.status === 429) {
                     console.warn('Google Books API rate limited (title-only)');
@@ -2655,7 +2827,13 @@
                 const data = await response.json();
 
                 if (data.items && data.items.length > 0) {
-                    const book = data.items[0].volumeInfo;
+                    // Prefer exact title match, otherwise take first result
+                    const targetTitle = title.toLowerCase();
+                    let best = data.items[0];
+                    for (const item of data.items) {
+                        if ((item.volumeInfo.title || '').toLowerCase() === targetTitle) { best = item; break; }
+                    }
+                    const book = best.volumeInfo;
                     return {
                         genre: book.categories ? book.categories[0] : null,
                         coverUrl: book.imageLinks ? (book.imageLinks.thumbnail || book.imageLinks.smallThumbnail) : null,
@@ -2831,7 +3009,8 @@
                         <div class="book-meta">
                             <span class="badge badge-format ${book.format}">${formatBadgeText(book.format)}</span>
                             <span class="badge badge-genre">${escapeHtml(book.genre)}</span>
-                            <span class="badge badge-date">${formatDate(book.dateRead)}</span>
+                            ${book.dateRead ? `<span class="badge badge-date">${formatDate(book.dateRead)}</span>` : ''}
+                            <span class="badge badge-status ${book.status}">${book.status === 'read' ? 'Read' : 'Planning'}</span>
                         </div>
                         ${synopsis ? `
                             <div class="book-synopsis">
@@ -3047,7 +3226,7 @@
             }
         }
 
-        function bulkMarkAsRead() {
+        async function bulkMarkAsRead() {
             if (selectedBooks.size === 0) {
                 alert('Please select at least one book to update.');
                 return;
@@ -3088,7 +3267,7 @@
                 }
             });
 
-            if (saveBooks()) {
+            if (await saveBooks()) {
                 alert(
                     `✓ Successfully updated ${updatedCount} book(s) to "Read" status!\n\n` +
                     `Books marked as read:\n${updatedTitles.join('\n')}\n\n` +
@@ -3175,7 +3354,7 @@
 
             // Save updated books
             if (updated > 0) {
-                saveBooks();
+                await saveBooks();
                 renderBooks();
             }
 
@@ -3262,14 +3441,87 @@
             return streak;
         }
 
+        // Custom genre dropdown (native <datalist> hides every option once the
+        // field holds a value, e.g. after the book lookup or in edit mode)
+        let genreSuggestions = [];
+        let genreActiveIndex = -1;
+
         function updateGenreSuggestions() {
-            const genres = new Set(books.map(b => b.genre).filter(Boolean));
-            const datalist = document.getElementById('genre-suggestions');
-            datalist.innerHTML = '';
-            Array.from(genres).sort().forEach(genre => {
-                const option = document.createElement('option');
-                option.value = genre;
-                datalist.appendChild(option);
+            genreSuggestions = Array.from(new Set(books.map(b => b.genre).filter(Boolean))).sort();
+            hideGenreSuggestions();
+        }
+
+        function showGenreSuggestions() {
+            const input = document.getElementById('input-genre');
+            const list = document.getElementById('genre-suggestions');
+            const query = input.value.trim().toLowerCase();
+            // Show everything when empty or already an exact match, otherwise filter
+            const exact = genreSuggestions.some(g => g.toLowerCase() === query);
+            const matches = (!query || exact)
+                ? genreSuggestions
+                : genreSuggestions.filter(g => g.toLowerCase().includes(query));
+
+            genreActiveIndex = -1;
+            if (matches.length === 0) {
+                hideGenreSuggestions();
+                return;
+            }
+            list.innerHTML = matches.map(g => `<li role="option">${escapeHtml(g)}</li>`).join('');
+            list.querySelectorAll('li').forEach((li, i) => { li.dataset.value = matches[i]; });
+            list.classList.remove('hidden');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function hideGenreSuggestions() {
+            document.getElementById('genre-suggestions').classList.add('hidden');
+            document.getElementById('input-genre').setAttribute('aria-expanded', 'false');
+            genreActiveIndex = -1;
+        }
+
+        function selectGenreSuggestion(value) {
+            const input = document.getElementById('input-genre');
+            input.value = value;
+            input.classList.remove('error');
+            document.getElementById('error-genre').classList.add('hidden');
+            hideGenreSuggestions();
+        }
+
+        function setupGenreSuggestions() {
+            const input = document.getElementById('input-genre');
+            const list = document.getElementById('genre-suggestions');
+
+            input.addEventListener('focus', showGenreSuggestions);
+            input.addEventListener('click', showGenreSuggestions);
+            input.addEventListener('input', showGenreSuggestions);
+            input.addEventListener('blur', hideGenreSuggestions);
+
+            // mousedown + preventDefault keeps focus on the input so blur doesn't close the list first
+            list.addEventListener('mousedown', e => {
+                e.preventDefault();
+                const li = e.target.closest('li');
+                if (li) selectGenreSuggestion(li.dataset.value);
+            });
+
+            input.addEventListener('keydown', e => {
+                const items = list.querySelectorAll('li');
+                const open = !list.classList.contains('hidden');
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!open) { showGenreSuggestions(); return; }
+                    if (!items.length) return;
+                    const step = e.key === 'ArrowDown' ? 1 : -1;
+                    genreActiveIndex = (genreActiveIndex + step + items.length) % items.length;
+                    items.forEach((li, i) => li.classList.toggle('active', i === genreActiveIndex));
+                    items[genreActiveIndex].scrollIntoView({ block: 'nearest' });
+                } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && open && genreActiveIndex >= 0) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    selectGenreSuggestion(items[genreActiveIndex].dataset.value);
+                } else if (e.key === 'Escape' && open) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    hideGenreSuggestions();
+                }
             });
         }
 
@@ -3360,13 +3612,19 @@
             loadingEl.style.display = 'block';
             gridEl.style.display = 'none';
             emptyEl.style.display = 'none';
+            insightsEl.style.display = 'none';
             insightsEl.innerHTML = '';
 
             // Get read books to analyze
             const readBooks = books.filter(b => b.status === 'read');
 
+            // Debug: show what was found
+            insightsEl.innerHTML = `<p style="font-size:12px;color:#64748b;margin-bottom:8px;">📊 Library: ${books.length} total books, ${readBooks.length} with status "read"</p>`;
+            insightsEl.style.display = 'block';
+
             if (readBooks.length === 0) {
                 loadingEl.style.display = 'none';
+                emptyEl.innerHTML = `<p>📚 No recommendations yet.</p><p style="font-size:13px;color:#64748b;margin-top:8px;">Found ${books.length} total books but none have status "read". Books need to be saved with status "Read" (not "Planning") to generate recommendations.</p>`;
                 emptyEl.style.display = 'block';
                 return;
             }
@@ -3418,122 +3676,118 @@
 
             insightsHTML += '</div></div>';
             insightsEl.innerHTML = insightsHTML;
+            insightsEl.style.display = 'block';
 
-            // Fetch recommendations from Google Books API
             try {
+                loadingEl.querySelector('p').textContent = `Searching Open Library for: ${topGenres.slice(0,3).join(', ')}…`;
                 const recommendations = await fetchBookRecommendations(topGenres, topAuthors);
 
+                loadingEl.style.display = 'none';
+
                 if (recommendations.length === 0) {
-                    loadingEl.style.display = 'none';
                     emptyEl.style.display = 'block';
+                    emptyEl.innerHTML = `<p>⚠️ No new recommendations found.</p><p style="font-size:13px;color:#64748b;margin-top:8px;">Searched genres: <strong>${topGenres.slice(0,3).join(', ')}</strong>. Open Library may not have a matching subject for these genre names. Try adding books with broader genres (Fiction, Thriller, Mystery, Biography).</p>`;
                     return;
                 }
 
-                // Display recommendations
                 displayRecommendations(recommendations);
-                loadingEl.style.display = 'none';
                 gridEl.style.display = 'grid';
             } catch (error) {
                 console.error('Error fetching recommendations:', error);
                 loadingEl.style.display = 'none';
                 emptyEl.style.display = 'block';
-                emptyEl.innerHTML = '<p>⚠️ Unable to fetch recommendations at this time.</p><p>Please try again later.</p>';
+                emptyEl.innerHTML = `<p>⚠️ Unable to fetch recommendations.</p><p style="font-size:13px;color:#64748b;margin-top:8px;">Error: ${error.message}</p>`;
             }
         }
 
         async function fetchBookRecommendations(topGenres, topAuthors) {
             const recommendations = [];
             const alreadyHaveBooks = new Set(books.map(b => b.title.toLowerCase()));
+            const startYear = new Date().getFullYear() - 8;
 
-            // Calculate date range - last 5 years from current year
-            const currentYear = new Date().getFullYear();
-            const startYear = currentYear - 5;
-
-            // Search by top genres
-            for (const genre of topGenres.slice(0, 2)) {
+            for (const genre of topGenres.slice(0, 3)) {
                 try {
-                    // Add date filter to only get books from last 5 years or upcoming
-                    const query = encodeURIComponent(`subject:${genre}`);
+                    const subject = genre.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
                     const response = await fetch(
-                        `https://www.googleapis.com/books/v1/volumes?q=${query}&orderBy=newest&maxResults=10&printType=books&langRestrict=en`
+                        `https://openlibrary.org/subjects/${encodeURIComponent(subject)}.json?limit=20&sort=new`
                     );
-
                     if (response.ok) {
                         const data = await response.json();
-                        if (data.items) {
-                            data.items.forEach(item => {
-                                const book = parseGoogleBook(item, genre, startYear);
-                                if (book && !alreadyHaveBooks.has(book.title.toLowerCase())) {
-                                    recommendations.push(book);
-                                    alreadyHaveBooks.add(book.title.toLowerCase());
-                                }
-                            });
-                        }
+                        (data.works || []).forEach(work => {
+                            const book = parseOpenLibraryWork(work, genre, startYear);
+                            if (book && !alreadyHaveBooks.has(book.title.toLowerCase())) {
+                                recommendations.push(book);
+                                alreadyHaveBooks.add(book.title.toLowerCase());
+                            }
+                        });
                     }
                 } catch (error) {
                     console.error(`Error fetching books for genre ${genre}:`, error);
                 }
             }
 
-            // Search by top authors
-            for (const author of topAuthors.slice(0, 1)) {
+            for (const author of topAuthors.slice(0, 2)) {
                 try {
-                    const query = encodeURIComponent(`inauthor:"${author}"`);
                     const response = await fetch(
-                        `https://www.googleapis.com/books/v1/volumes?q=${query}&orderBy=newest&maxResults=5&printType=books&langRestrict=en`
+                        `https://openlibrary.org/search.json?author=${encodeURIComponent(author)}&sort=new&limit=10&language=eng`
                     );
-
                     if (response.ok) {
                         const data = await response.json();
-                        if (data.items) {
-                            data.items.forEach(item => {
-                                const book = parseGoogleBook(item, 'Various', startYear);
-                                if (book && !alreadyHaveBooks.has(book.title.toLowerCase())) {
-                                    recommendations.push(book);
-                                    alreadyHaveBooks.add(book.title.toLowerCase());
-                                }
-                            });
-                        }
+                        (data.docs || []).forEach(doc => {
+                            const book = parseOpenLibraryDoc(doc, 'By Favourite Author', startYear);
+                            if (book && !alreadyHaveBooks.has(book.title.toLowerCase())) {
+                                recommendations.push(book);
+                                alreadyHaveBooks.add(book.title.toLowerCase());
+                            }
+                        });
                     }
                 } catch (error) {
                     console.error(`Error fetching books for author ${author}:`, error);
                 }
             }
 
-            // Remove duplicates and limit to 12 recommendations
             return recommendations.slice(0, 12);
         }
 
-        function parseGoogleBook(item, suggestedGenre, startYear) {
-            const volumeInfo = item.volumeInfo;
+        function parseOpenLibraryWork(work, suggestedGenre, startYear) {
+            if (!work || !work.title) return null;
+            if (work.first_publish_year && work.first_publish_year < startYear) return null;
 
-            if (!volumeInfo || !volumeInfo.title) {
-                return null;
-            }
-
-            // Filter by language - English only
-            if (!volumeInfo.language || volumeInfo.language !== 'en') {
-                return null; // Skip non-English books
-            }
-
-            // Filter by publication date - only books from last 5 years or upcoming
-            if (volumeInfo.publishedDate) {
-                const publishYear = parseInt(volumeInfo.publishedDate.substring(0, 4));
-                if (publishYear < startYear) {
-                    return null; // Skip books older than 5 years
-                }
-            } else {
-                // Skip books without publication date to ensure quality
-                return null;
-            }
+            const coverUrl = work.cover_id
+                ? `https://covers.openlibrary.org/b/id/${work.cover_id}-M.jpg`
+                : '';
+            const author = work.authors && work.authors.length > 0 ? work.authors[0].name : 'Unknown Author';
+            const desc = work.description
+                ? (typeof work.description === 'string' ? work.description : work.description.value || '')
+                : '';
 
             return {
-                title: volumeInfo.title,
-                author: volumeInfo.authors ? volumeInfo.authors[0] : 'Unknown Author',
+                title: work.title,
+                author,
                 genre: suggestedGenre,
-                cover: volumeInfo.imageLinks?.thumbnail || volumeInfo.imageLinks?.smallThumbnail || '',
-                description: volumeInfo.description ? volumeInfo.description.substring(0, 200) + '...' : 'No description available.',
-                publishedDate: volumeInfo.publishedDate
+                cover: coverUrl,
+                description: desc ? desc.substring(0, 200) + '...' : 'No description available.',
+                publishedDate: work.first_publish_year ? String(work.first_publish_year) : ''
+            };
+        }
+
+        function parseOpenLibraryDoc(doc, suggestedGenre, startYear) {
+            if (!doc || !doc.title) return null;
+            if (doc.first_publish_year && doc.first_publish_year < startYear) return null;
+            if (doc.language && !doc.language.includes('eng')) return null;
+
+            const coverUrl = doc.cover_i
+                ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
+                : '';
+            const author = doc.author_name && doc.author_name.length > 0 ? doc.author_name[0] : 'Unknown Author';
+
+            return {
+                title: doc.title,
+                author,
+                genre: suggestedGenre,
+                cover: coverUrl,
+                description: 'No description available.',
+                publishedDate: doc.first_publish_year ? String(doc.first_publish_year) : ''
             };
         }
 
@@ -3569,7 +3823,7 @@
             `).join('');
         }
 
-        function addRecommendationToPlanning(title, author, genre) {
+        async function addRecommendationToPlanning(title, author, genre) {
             // Check if book already exists
             const existingBook = books.find(b =>
                 b.title.toLowerCase() === title.toLowerCase() &&
@@ -3589,13 +3843,13 @@
                 genre: genre,
                 format: 'Paperback',
                 status: 'planned',
-                dateAdded: getCurrentMonthYear(),
+                dateAdded: new Date().toISOString().slice(0, 7),
                 dateRead: '',
                 notes: 'Recommended based on reading history'
             };
 
             books.push(newBook);
-            saveBooks();
+            await saveBooks();
             renderBooks();
 
             alert(`✓ "${title}" has been added to your Planning list!`);
