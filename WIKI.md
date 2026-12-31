@@ -228,7 +228,7 @@ Click **"Get Recommendations"** to receive personalised suggestions based on you
 3. Keeps titles that were first published within the **last 8 years** and aren't already in your library (matched by title)
 4. Returns up to **12 results** with cover, title, author, genre and publication year. Author results are labelled "By Favourite Author" and have no description.
 
-Click **"Add to Planning"** on any result to add it with "Planning to Read" status. A book with the same title and author can't be added twice.
+Click **"Add to Planning"** on any result to add it with "Planning to Read" status. The book is saved with format **Physical** and the **current month** as its date (the same defaults as the Add Book form), so edit it afterwards if either is wrong. A book with the same title and author can't be added twice.
 
 If a genre name doesn't match an Open Library subject, that genre returns nothing. Broad genres (Fiction, Thriller, Mystery, Biography) work best.
 
@@ -370,6 +370,7 @@ All APIs are public and require no keys.
 
 | Version | Change |
 |---------|--------|
+| 3.0 | Fixed "Add to Planning" saving books that couldn't be edited or deleted, had no format and no month; existing affected books are repaired automatically on load. Recommendations panel now states the real 8-year window |
 | 3.0 | Storage moved from localStorage to IndexedDB with one-time automatic migration; localStorage backup copy removed |
 | 3.0 | Book form rework: Save/Cancel pinned in view, Auto-fill moved under Title/Author, two-column layout, compact cover thumbnail with paste into the URL field, smaller synopsis box, Ctrl+Enter to save, custom genre dropdown that shows all genres even when the field is filled |
 | 2.9 | Reordered lookup cascade: Open Library first; removed strict Google Books matching |

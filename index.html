@@ -1754,6 +1754,7 @@
         // Initialize
         async function init() {
             await loadBooks();
+            await repairRecommendedBooks();
             updateStats();
             updateGenreFilter();
             renderBooks();
@@ -1820,6 +1821,37 @@
                 console.error('Failed to load books:', e);
                 books = [];
             }
+        }
+
+        // Books added from Recommendations before v3.0 were saved with a numeric id,
+        // format 'Paperback' and an empty dateRead, which broke Edit/Delete, the
+        // format filter and month grouping. Fix any such books in place.
+        async function repairRecommendedBooks() {
+            const validFormats = ['physical', 'electronic', 'audio'];
+            let changed = false;
+            books.forEach(book => {
+                if (typeof book.id !== 'string') {
+                    book.id = String(book.id);
+                    changed = true;
+                }
+                if (!validFormats.includes(book.format)) {
+                    book.format = 'physical';
+                    changed = true;
+                }
+                if (!book.dateRead) {
+                    book.dateRead = book.dateAdded || new Date().toISOString().slice(0, 7);
+                    changed = true;
+                }
+                if (!book.addedTimestamp) {
+                    // Ids start with the Date.now() they were created at
+                    const created = parseInt(book.id, 10);
+                    if (created > 1e12) {
+                        book.addedTimestamp = created;
+                        changed = true;
+                    }
+                }
+            });
+            if (changed) await saveBooks();
         }
 
         async function saveBooks() {
@@ -3659,7 +3691,7 @@
             const currentYear = new Date().getFullYear();
             let insightsHTML = '<div style="margin-bottom: 24px;">';
             insightsHTML += '<h3 style="margin-bottom: 12px; color: var(--text-primary);">📊 Your Reading Profile</h3>';
-            insightsHTML += `<p style="margin-bottom: 12px; font-size: 14px; color: var(--text-secondary);">Showing English-language books published in the last 5 years (${currentYear - 5}-${currentYear})</p>`;
+            insightsHTML += `<p style="margin-bottom: 12px; font-size: 14px; color: var(--text-secondary);">Showing books first published in the last ${RECOMMENDATION_YEARS} years (${currentYear - RECOMMENDATION_YEARS}-${currentYear})</p>`;
             insightsHTML += '<div style="display: flex; gap: 16px; flex-wrap: wrap;">';
 
             if (topGenres.length > 0) {
@@ -3700,10 +3732,13 @@
             }
         }
 
+        // Shared by the filter and the panel's description so they can't drift apart
+        const RECOMMENDATION_YEARS = 8;
+
         async function fetchBookRecommendations(topGenres, topAuthors) {
             const recommendations = [];
             const alreadyHaveBooks = new Set(books.map(b => b.title.toLowerCase()));
-            const startYear = new Date().getFullYear() - 8;
+            const startYear = new Date().getFullYear() - RECOMMENDATION_YEARS;
 
             for (const genre of topGenres.slice(0, 3)) {
                 try {
@@ -3835,21 +3870,26 @@
                 return;
             }
 
-            // Add new book to planning
+            // Same shape as books added through the form, so Edit, Delete,
+            // filters and month grouping all work. Format defaults to physical
+            // and the date to this month, matching the form's defaults.
             const newBook = {
-                id: Date.now(),
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
                 title: title,
                 author: author,
                 genre: genre,
-                format: 'Paperback',
+                format: 'physical',
                 status: 'planned',
-                dateAdded: new Date().toISOString().slice(0, 7),
-                dateRead: '',
-                notes: 'Recommended based on reading history'
+                dateRead: new Date().toISOString().slice(0, 7),
+                coverUrl: '',
+                synopsis: '',
+                addedTimestamp: Date.now()
             };
 
             books.push(newBook);
-            await saveBooks();
+            if (!await saveBooks()) return;
+            updateStats();
+            updateGenreFilter();
             renderBooks();
 
             alert(`✓ "${title}" has been added to your Planning list!`);
