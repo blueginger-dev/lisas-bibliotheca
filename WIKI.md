@@ -1,6 +1,6 @@
 # Lisa's Bibliotheca — Wiki
 
-> **Version:** 2.9 | Single-file browser app | No server or account required
+> **Version:** 3.0 | Single-file browser app | No server or account required
 
 ---
 
@@ -40,7 +40,6 @@ Lisa's Bibliotheca is a personal book tracking web app that runs entirely in the
 - Get personalised recommendations based on your reading history
 - Bulk-mark planned books as read in one action
 - Import and export your library as JSON
-- Auto-backup on every save
 
 ---
 
@@ -48,7 +47,7 @@ Lisa's Bibliotheca is a personal book tracking web app that runs entirely in the
 
 1. Open `index.html` in any modern browser (Chrome, Firefox, Safari, Edge)
 2. No build step, no server, no API keys needed
-3. Your library saves automatically to browser localStorage
+3. Your library saves automatically to the browser's IndexedDB storage
 
 To serve via a local HTTP server:
 
@@ -57,7 +56,7 @@ python -m http.server 8000
 # visit http://localhost:8000
 ```
 
-**Requirements:** JavaScript enabled, ~5 MB localStorage free
+**Requirements:** JavaScript enabled and a browser with IndexedDB (all modern browsers). Auto-fill and recommendations need an internet connection.
 
 ---
 
@@ -65,20 +64,44 @@ python -m http.server 8000
 
 ### Adding a Book
 
-Click **"+ Add Book"** to open the form.
+Click **"+ Add Book"** to open the form. Fields appear in this order:
 
 | Field | Required | Notes |
 |-------|----------|-------|
 | Title | Yes | Auto-capitalises to proper case |
 | Author | Yes | Auto-capitalises to proper case |
+| *Auto-fill Book Info* | | Button directly under Title and Author (see [Auto-Fill](#auto-fill-book-info)) |
+| Genre | Yes | Auto-capitalises; dropdown of previously used genres |
+| Date Read | Yes | Month/year picker; defaults to the current month |
 | Format | Yes | Physical, Electronic, or Audio |
-| Status | Yes | "Read" or "Planning to Read" |
-| Date Read | Yes | Month/year picker |
-| Genre | Yes | Auto-capitalises; suggests previously used genres |
-| Cover Image | No | Enter a URL or paste an image from clipboard |
-| Synopsis | No | Up to 1,000 characters with live counter |
+| Status | Yes | "Read" (default) or "Planning to Read" |
+| Cover Image | No | Thumbnail box beside a URL field (see [Cover Images](#cover-images)) |
+| Synopsis | No | Up to 1,000 characters; counter shown beside the label |
 
-Click **Save Book** to add.
+Click **Save Book**, or press **Ctrl+Enter** (Cmd+Enter on Mac) from any field.
+
+**Quickest way to add a book:** type the title and author, click **Auto-fill Book Info**, check the genre, cover and synopsis it fills in, then press Ctrl+Enter.
+
+### Form layout
+
+- **Save and Cancel are always visible.** The form's title bar and buttons stay fixed; only the fields scroll. This applies to every popup in the app.
+- **Two columns on wider screens.** Title and Author share a row, as do Genre and Date Read. On screens narrower than 560px, every field gets its own row.
+- **Compact synopsis box.** Two lines tall. Longer text scrolls inside the box, or drag the bottom-right corner to make it taller.
+
+### Genre dropdown
+
+Click or tab into the Genre field to see every genre already in your library. Typing narrows the list to genres containing what you've typed, anywhere in the name. If the field already holds a saved genre (after Auto-fill, or when editing), the full list still shows, so you can switch genres without clearing the field first.
+
+Pick a genre with the mouse, or with the **up/down arrows** and **Enter**. **Escape** closes the list without closing the form. A genre that isn't in the list can be typed in as normal.
+
+### Keyboard shortcuts
+
+| Key | Action |
+|-----|--------|
+| Ctrl+Enter / Cmd+Enter | Save the book (from any field) |
+| Enter (in Title, Author or Genre) | Apply auto-capitalisation; does not save |
+| Up / Down, then Enter (in Genre) | Choose a genre from the dropdown |
+| Escape (in Genre) | Close the genre dropdown |
 
 ### Editing a Book
 
@@ -94,19 +117,21 @@ Click the **Delete** button on a card. A confirmation dialog appears before the 
 
 Three ways to set a cover:
 
-1. **URL** — paste or type a direct image link into the Cover Image field
-2. **Clipboard paste** — click the dashed paste zone in the form and press **Ctrl+V** with an image copied; it is converted to a base64 data URL stored locally
-3. **Auto-fill** — the lookup feature fetches a cover from the book APIs automatically (see below)
+1. **URL**: paste or type a direct image link into the Cover Image field
+2. **Clipboard paste**: copy an image, then press **Ctrl+V** either in the URL field or after clicking the dashed thumbnail box beside it. The image is converted to a base64 data URL stored locally. Pasting text into the URL field works as normal.
+3. **Auto-fill**: the lookup feature fetches a cover from the book APIs automatically (see below)
+
+The cover shows as a book-shaped thumbnail to the left of the URL field. If the URL doesn't load an image, the box goes back to its "Paste image" prompt.
 
 If no cover is set, a **colour-coded default tile** is generated using the first letter of the title.
 
-> **Storage note:** Base64-encoded covers consume significantly more localStorage space than external URLs. Prefer URLs for large libraries.
+> **Storage note:** Base64-encoded covers are much larger than external URLs. IndexedDB has plenty of room for a personal library, but pasted covers make exported backup files noticeably bigger.
 
 ---
 
 ## Auto-Fill Book Info
 
-Click **"Auto-Fill Book Info"** after entering a title and author. The app cascades through sources in order, stopping at the first successful match:
+Click **"Auto-Fill Book Info"** after entering a title and author. The button sits directly under those two fields, above the Genre, Cover and Synopsis fields it fills in. The app cascades through sources in order, stopping at the first successful match:
 
 | Priority | Source | Method |
 |----------|--------|--------|
@@ -196,14 +221,16 @@ Click **Export** to download the current report as a JSON file with embedded met
 Click **"Get Recommendations"** to receive personalised suggestions based on your reading history.
 
 **How it works:**
-1. Identifies your **top 3 genres** and **top 3 authors** from read books
-2. Queries Google Books for titles that are:
-   - English language only
-   - Published within the last 5 years
-   - Not already in your library
-3. Returns up to **12 results** with cover, title, author, genre, and description
+1. Looks only at books with status **Read**, and finds your **top 3 genres** (ignoring "Other") and **top 3 authors**
+2. Queries **Open Library**:
+   - For each top genre, the 20 newest works in the matching Open Library subject (e.g. "Science Fiction" becomes `science_fiction`)
+   - For your **top 2 authors**, their 10 newest English-language books
+3. Keeps titles that were first published within the **last 8 years** and aren't already in your library (matched by title)
+4. Returns up to **12 results** with cover, title, author, genre and publication year. Author results are labelled "By Favourite Author" and have no description.
 
-Click **"Add to Planning"** on any result to add it with "Planning to Read" status. Duplicate detection prevents adding a book twice.
+Click **"Add to Planning"** on any result to add it with "Planning to Read" status. A book with the same title and author can't be added twice.
+
+If a genre name doesn't match an Open Library subject, that genre returns nothing. Broad genres (Fiction, Thriller, Mystery, Biography) work best.
 
 ---
 
@@ -239,7 +266,9 @@ Imported files are validated before processing — invalid entries are filtered 
 
 ## Auto-Backup
 
-Every save (add, edit, delete, import) writes an automatic backup to localStorage under a separate key (`bookTracker_lastBackup`). This protects against accidental data loss within the same browser session.
+There is no automatic backup copy any more. Earlier versions saved a second copy of the library in localStorage (`bookTracker_lastBackup`) on every save. Version 3.0 moved storage to IndexedDB and removes that old copy during migration.
+
+Use **Export** regularly to keep your own backup file. Clearing your browser's site data deletes the library, and there is no other copy.
 
 ---
 
@@ -261,12 +290,24 @@ A utility can scan your library for books with truncated synopses (those cut at 
 
 ## Data Storage
 
-All data is stored in the browser's **localStorage**. There is no cloud sync or external database.
+All data is stored in the browser's **IndexedDB**. There is no cloud sync or external database. Data belongs to the browser and device it was saved on, so a different browser or computer starts with an empty library (use Export and Import to move it).
 
-| Key | Contents |
-|-----|----------|
-| `bookTracker_books` | Array of all book objects |
-| `bookTracker_lastBackup` | Object with timestamp and books array |
+| Item | Value |
+|------|-------|
+| Database | `bookTrackerDB` (version 1) |
+| Object store | `books`, keyed by each book's `id` |
+
+Every save rewrites the whole `books` store in one transaction, so a failed save leaves the previous data intact.
+
+### Migration from localStorage
+
+Versions before 3.0 stored the library in localStorage under `bookTracker_books`, either as plain JSON or compressed with `lz-string`. The first time version 3.0 loads with an empty IndexedDB, it:
+
+1. Reads `bookTracker_books` from localStorage, decompressing it if needed
+2. Saves the books into IndexedDB
+3. Only if that save succeeds, deletes `bookTracker_books` and `bookTracker_lastBackup` from localStorage
+
+This runs once per browser. After that, localStorage is no longer used.
 
 ### Book object schema
 
@@ -285,7 +326,7 @@ All data is stored in the browser's **localStorage**. There is no cloud sync or 
 }
 ```
 
-**localStorage limit:** ~5 MB per browser origin. Base64 cover images use more space than external URLs.
+**Storage limit:** IndexedDB has no fixed 5 MB cap like localStorage. Browsers allow a large share of free disk space, which is far more than a personal library needs.
 
 ---
 
@@ -296,11 +337,11 @@ All data is stored in the browser's **localStorage**. There is no cloud sync or 
 | Language | Vanilla JavaScript (ES6+) |
 | Markup | HTML5 |
 | Styling | CSS3 with custom properties |
-| Storage | Browser `localStorage` |
-| Packaging | Single `index.html` — no build step |
+| Storage | Browser IndexedDB |
+| Packaging | Single `index.html`, no build step |
 | HTTP | Native Fetch API |
 | Image input | FileReader API (clipboard paste) |
-| Dependencies | None |
+| Dependencies | [`lz-string` 1.5.0](https://github.com/pieroxy/lz-string), loaded from cdnjs; only used to read compressed data during migration from localStorage |
 
 ---
 
@@ -309,8 +350,10 @@ All data is stored in the browser's **localStorage**. There is no cloud sync or 
 All APIs are public and require no keys.
 
 ### Open Library
-- Endpoint: `https://openlibrary.org/search.json?title=…&author=…&limit=3`
-- Covers: `https://covers.openlibrary.org/b/id/{id}-L.jpg`
+- Auto-fill: `https://openlibrary.org/search.json?title=…&author=…&limit=3`
+- Recommendations by genre: `https://openlibrary.org/subjects/{subject}.json?limit=20&sort=new`
+- Recommendations by author: `https://openlibrary.org/search.json?author=…&sort=new&limit=10&language=eng`
+- Covers: `https://covers.openlibrary.org/b/id/{id}-L.jpg` (auto-fill) and `-M.jpg` (recommendations)
 - Extended descriptions fetched from `/works/{id}.json`
 
 ### Google Books
@@ -327,6 +370,8 @@ All APIs are public and require no keys.
 
 | Version | Change |
 |---------|--------|
+| 3.0 | Storage moved from localStorage to IndexedDB with one-time automatic migration; localStorage backup copy removed |
+| 3.0 | Book form rework: Save/Cancel pinned in view, Auto-fill moved under Title/Author, two-column layout, compact cover thumbnail with paste into the URL field, smaller synopsis box, Ctrl+Enter to save, custom genre dropdown that shows all genres even when the field is filled |
 | 2.9 | Reordered lookup cascade: Open Library first; removed strict Google Books matching |
 | 2.8 | Clipboard paste support for cover images |
 | 2.7 | Genre dropdown suggestions from previously used genres |
